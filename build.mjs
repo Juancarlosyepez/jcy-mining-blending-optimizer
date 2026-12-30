@@ -1,0 +1,2 @@
+import {build} from 'esbuild';
+await build({entryPoints:{app:'src/app.js','ai-worker':'src/ai-worker.js'},outdir:'dist/assets',bundle:true,format:'esm',target:['es2022'],minify:true,splitting:true,chunkNames:'chunk-[hash]',loader:{'.wasm':'file'},plugins:[{name:'browser-native-stub',setup(b){b.onResolve({filter:/^(fs|child_process)$/},a=>({path:a.path,namespace:'native-stub'}));b.onLoad({filter:/.*/,namespace:'native-stub'},()=>({contents:'module.exports = new Proxy({}, {get(){throw Error("Native backend unavailable")}});',loader:'js'}))}}]});

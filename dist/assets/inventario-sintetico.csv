@@ -1,0 +1,8 @@
+source,group,available_t,grade_gpt,accessible,cost_per_t,bench,project,block
+HG-01,HG,3200,1.48,True,4.2,3408,001,A
+HG-02,HG,2600,1.18,True,3.8,3408,001,B
+MG-01,MG,5200,0.78,True,3.1,3408,002,A
+MG-02,MG,4300,0.62,True,2.8,3416,003,A
+LG-01,LG,5000,0.3,True,2.3,3416,003,B
+LG-02,LG,3200,0.19,True,2.1,3424,004,A
+LG-03,LG,1800,0.24,False,2.5,3528,004,B
