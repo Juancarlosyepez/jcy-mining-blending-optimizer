@@ -1,3 +1,42 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node dependencies and tool caches
 node_modules/
-*.log
+.npm/
+.cache/
+.eslintcache
+coverage/
+
+# Local configuration and credentials
 .env*
+!.env.example
+.npmrc
+.aws/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+
+# Local recovery, logs and temporary files
+.sites-recovery/
+*.log
+*.tmp
+*.temp
+*.swp
+~$*
+.DS_Store
+Thumbs.db

@@ -40,3 +40,9 @@ Browser-only version of the 1.3 source, with instant demo, bilingual inventory, 
 - Las opciones rechazadas por contradicción semántica no se reutilizan; se repite únicamente la decisión fallida. Nunca se completa un campo con reglas si Qwen no lo resuelve.
 - Diagnóstico visible con origen de cada decisión, respuesta, selección y resultado de validación.
 - 33 pruebas automatizadas de contrato y procesamiento con respuestas simuladas; reconciliación del archivo histórico y del ejemplo sintético. La calidad real de inferencia debe validarse en WebGPU.
+
+## 2026-12-30 — Recuperación del código original / Original source recovery
+
+- Recuperación del repositorio fuente de ChatGPT Sites, versión 7, commit `f44ef6a30a89de9419ad2f53e44e51da018d14d3`, conservando sus siete commits originales. / Recovered the ChatGPT Sites source repository, version 7, preserving its seven original commits.
+- Instalación reproducible con `npm ci`, 33 pruebas automatizadas aprobadas y compilación sin diferencias en los recursos web recuperados. / Reproducible installation with `npm ci`, 33 passing automated tests and a build matching the recovered web assets.
+- Documentación bilingüe, arquitectura y exclusiones de archivos locales. / Bilingual documentation, architecture and local file exclusions.
