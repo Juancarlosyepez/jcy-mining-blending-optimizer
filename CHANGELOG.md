@@ -12,3 +12,11 @@ Browser-only version of the 1.3 source, with instant demo, bilingual inventory, 
 - Meta diaria desde los valores cacheados, vista previa y exclusiones trazables por fila, sin ejecutar macros.
 - Qwen2.5 0.5B cuantizado con selección FP16/FP32 y diagnóstico de cuota; control explícito para reparar únicamente las descargas locales del modelo.
 - Alternativa determinística por encabezados y perfiles de columnas, etiquetada como sin IA. La IA no modifica los cálculos ni sustituye los perfiles históricos.
+
+## Web 1.3.4 — Inferencia real para estructuras complejas
+- Qwen2.5 1.5B por defecto y 3B opcional; 0.5B como alternativa de menor precisión.
+- Backend de artefactos temporal en RAM, sin uso de Cache Storage, IndexedDB u OPFS para los pesos; nueva descarga al cerrar el importador.
+- Reconocimiento estructural independiente: bloques candidatos de encabezados, tipos de valores y coordenadas Excel. El LLM selecciona secciones y mapea campos vía JSON restringido.
+- La respuesta se valida; si el libro coincide con el formato histórico, se contrasta con el lector determinístico y no se sustituye silenciosamente una respuesta incorrecta.
+- Ejemplo sintético multisección, sin datos del libro original.
+- 23 pruebas unitarias aprobadas; verificación de la respuesta simulada con el Excel original. Inferencia WebGPU real aún pendiente de hardware compatible.

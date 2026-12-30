@@ -1,6 +1,10 @@
 // The 0.5B model uses smaller downloadable weights than the original 1.5B model.
 // The FP32 variant also works on compatible WebGPU devices without shader-f16.
 export const AI_MODELS={
+  high16:"Qwen2.5-3B-Instruct-q4f16_1-MLC",
+  high32:"Qwen2.5-3B-Instruct-q4f32_1-MLC",
+  precise16:"Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+  precise32:"Qwen2.5-1.5B-Instruct-q4f32_1-MLC",
   fp16:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
   fp32:'Qwen2.5-0.5B-Instruct-q4f32_1-MLC'
 };

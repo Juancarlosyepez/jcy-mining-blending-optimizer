@@ -44,3 +44,33 @@ test('model cache repair is limited to Qwen downloads',async()=>{
   assert.equal(await resetJCYModelCache(fake),2);assert.ok(removed.every(x=>x.includes('Qwen2')));assert.ok(isQuotaError('Quota exceeded.'));assert.ok(!isQuotaError('No WebGPU adapter found'));
   assert.match(AI_MODELS.fp16,/0\.5B/);assert.match(AI_MODELS.fp32,/q4f32/);
 });
+
+import {layoutContext,interpretLayout,layoutSchema} from '../src/ai-layout.js';
+import {MemoryArtifactCache} from '../src/memory-cache.js';
+test('independent layout evidence and simulated LLM response reconcile with historical reader',()=>{
+  const r=fixture(),c=layoutContext(r),ref=legacyInventory(r);
+  assert.ok(c.some(x=>Object.values(x.columns).some(v=>v.startsWith('REPORT'))));
+  const response={sections:ref.sections.map(x=>({row:x.header,group:x.group})),mapping:{bench:'E',project:'F',block:'G',available_t:'K',grade_gpt:'H',accessible:'L'}};
+  const v=interpretLayout(response,r,'STOCKS_MINERAL',c,ref);
+  assert.deepEqual(v.rows,ref.rows);assert.deepEqual(v.excluded,ref.excluded);
+  assert.throws(()=>interpretLayout({...response,mapping:{...response.mapping,available_t:'I'}},r,'STOCKS_MINERAL',c,ref),/distinta/);
+  assert.throws(()=>interpretLayout({...response,sections:[...response.sections.slice(0,2)]},r,'STOCKS_MINERAL',c,ref));
+  assert.ok(layoutSchema(c).properties.sections.items.properties.row.enum.includes(ref.sections[0].header));
+});
+test('multi-section inference contract supports shifted unfamiliar headers; no historical profile',()=>{
+  const r=[['SYNTHETIC'],['HG','Elevation','Shot campaign','Parcel code','Gold assay (g/t)','Initial tonnes (t)','Remaining stock (t)','Released'],['',1200,'016','A',1.2,999,100,'yes'],['',1200,'017','B',1.1,888,200,'no'],['','Total'],[],['LG','Elevation','Shot campaign','Parcel code','Gold assay (g/t)','Initial tonnes (t)','Remaining stock (t)','Released'],['',1180,'019','X',.2,777,300,'yes'],['','Total']];
+  const c=layoutContext(r);
+  assert.equal(legacyInventory(r),null);
+  const response={sections:[{row:2,group:'HG'},{row:7,group:'LG'}],mapping:{bench:'B',project:'C',block:'D',available_t:'G',grade_gpt:'E',accessible:'H'}};
+  const v=interpretLayout(response,r,'Synthetic',c);
+  assert.equal(v.rows.length,3);assert.equal(metrics(v.rows).tonnes,600);
+  assert.throws(()=>interpretLayout({...response,mapping:{...response.mapping,accessible:'Z'}},r,'Synthetic',c));
+});
+test('transient model cache downloads each shard once, works without Cache API',async()=>{
+  const calls=[];const fake=async(url,opts)=>{calls.push([url,opts]);return new Response(new Uint8Array([1,2,3]))};
+  const cache=new MemoryArtifactCache('test',fake);
+  await Promise.all([cache.addToCache('test://shard','arraybuffer'),cache.addToCache('test://shard','arraybuffer')]);
+  assert.ok(await cache.hasAllKeys(['test://shard']));
+  assert.deepEqual([...new Uint8Array(await cache.fetchWithCache('test://shard','arraybuffer'))],[1,2,3]);
+  assert.equal(calls.length,1);assert.equal(calls[0][1].cache,'no-store');assert.equal(await cache.hasAllKeys(['test://shard']),false);
+});

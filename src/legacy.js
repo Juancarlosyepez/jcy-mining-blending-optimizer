@@ -30,6 +30,10 @@ export function legacyInventory(rows,sheet='STOCKS_MINERAL'){
   });
   // Only auto-use a complete, uniquely identified three-section inventory.
   if(found.length!==3||new Set(found.map(x=>x.group)).size!==3)return null;
+  return extractSections(rows,sheet,found);
+}
+// Shared deterministic extraction: section coordinates and field mapping are supplied by the caller.
+export function extractSections(rows,sheet,found){
   const out=[],excluded=[],errors=[],ends=[];
   const summaryAt=(r,map)=>[r[map.bench],r[map.project],r[map.block]].some(v=>/^(?:total|sub total|subtotal)(?: |$)/.test(key(v)));
   for(const [idx,sec] of found.entries()){
@@ -68,5 +72,5 @@ export function legacyInventory(rows,sheet='STOCKS_MINERAL'){
     if(real(T)&&T>0&&real(G)&&G>=0)targets={T,G,ounces:real(ounces)&&ounces>=0?ounces:null,tonnageCell:columnName(j)+(i+2),gradeCell:columnName(j)+(i+3)};
     break;
   }
-  return {rows:out,excluded,errors,sections:found.map(s=>({group:s.group,header:s.header+1,end:s.end==null?null:s.end+1,stockColumn:columnName(s.map.available_t),gradeColumn:columnName(s.map.grade_gpt),accessColumn:columnName(s.map.accessible)})),targets,sheet};
+  return {rows:out,excluded,errors,sections:found.map(s=>({group:s.group,header:s.header+1,end:s.end==null?null:s.end+1,stockColumn:columnName(s.map.available_t),gradeColumn:columnName(s.map.grade_gpt),accessColumn:columnName(s.map.accessible),mapping:{...s.map}})),targets,sheet};
 }
