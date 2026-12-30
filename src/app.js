@@ -99,7 +99,7 @@ function legacyPanel(a){
   (v.errors.length?'<div class="error">'+v.errors.map(h).join('<br>')+'</div>':'')+(v.rows.length?stockTable(v.rows.slice(0,12)):'')+(v.rows.length>12?'<small>'+t('Primeras 12 fuentes; el inventario conservará las ','First 12 sources shown; the inventory retains all ')+v.rows.length+'.</small>':'')+'</div>';
 }
 function aiControls(a,complex){
-  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B / 3B · WebGPU · descarga temporal en RAM (sin caché persistente). El modelo propone encabezados y la aplicación valida los datos.','Qwen2.5 1.5B / 3B · WebGPU · temporary RAM download (no persistent cache). The model proposes headers and the application validates the data.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
+  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B / 3B · WebGPU · descarga temporal en RAM (sin caché persistente). El modelo identifica secciones y campos por etapas; la aplicación valida los datos.','Qwen2.5 1.5B / 3B · WebGPU · temporary RAM download (no persistent cache). The model identifies sections and fields in stages; the application validates the data.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
   (complex&&!busy?'<div class="sample-fallback"><span>'+t('Para equipos con mayor capacidad gráfica','For devices with more GPU memory')+'</span><button id="ai-high" class="text-btn">'+t('Usar Qwen 3B','Use Qwen 3B')+'</button></div>':'')+(!complex?'<div class="sample-fallback"><span>'+t('¿El Excel contiene varias tablas o secciones?','Does the workbook contain multiple tables or sections?')+'</span><button id="ai-layout" class="text-btn" '+(busy?'disabled':'')+'>'+t('Interpretar estructura compleja','Interpret complex structure')+'</button></div>':'')+
   (a.gpuStatus?'<p class="muted gpu-status">'+h(a.gpuStatus)+'</p>':'')+
   (a.msg?'<div class="ai-progress '+(a.aiFailed?'quota-warning':'')+'" role="status">'+h(a.msg)+(busy?'<progress max="1" value="'+a.progress+'"></progress><button id="cancel" class="text-btn">'+t('Cancelar','Cancel')+'</button>':'')+'</div>':'')+
@@ -166,6 +166,7 @@ async function runAI(task='columns',tier='standard'){
       renderImport();return;
     }
     if(data.type==='progress'){a.msg=data.text;a.progress=data.progress||0;renderImport();return}
+    if(data.type==='layout-stage'){a.msg=t(data.es,data.en)+' · '+data.step+'/'+data.total;a.progress=(data.step-1)/data.total;renderImport();return}
     if(data.type==='error'){
       if(data.context==='worker'&&!fallbackUsed&&data.kind==='gpu'){void windowFallback(data.error);return}
       aiFailure(a,(data.context==='page'&&workerError&&data.kind==='gpu'?'Worker: '+workerError+' | '+t('Página: ','Page: '):'')+data.error,data.kind);return;
@@ -176,7 +177,7 @@ async function runAI(task='columns',tier='standard'){
       if(task==='layout'){
         a.aiInventory=interpretLayout(data.mapping,a.rows,a.sheet,candidates,a.legacy);
         a.aiVerified=true;
-        a.msg=t('LLM ejecutado: ','LLM ran: ')+data.model+' · '+a.aiInventory.sections.length+' '+t('secciones validadas; coordenadas y datos verificados.','sections validated; coordinates and data checked.');
+        a.msg=t('LLM ejecutado por etapas: ','Staged LLM completed: ')+data.model+' · '+a.aiInventory.sections.length+' '+t('secciones validadas.','sections validated.')+' '+['bench','project','block','available_t','grade_gpt','accessible'].map(k=>labels[k][S.en?1:0]+' '+data.mapping.mapping[k]).join(' · ');
       }else{
         const m=validateMapping(data.mapping,a.tab.headers);
         a.map=m;a.opts={mass:units(a.tab.headers[m.available_t],true),grade:units(a.tab.headers[m.grade_gpt],false),decimal:'.'};
@@ -191,7 +192,7 @@ async function runAI(task='columns',tier='standard'){
     // The normal UI's adapter probe is not authoritative for a dedicated worker.
     // Only the context that actually executes Qwen selects its adapter and precision.
     if(mainExecutor){const ex=mainExecutor;mainExecutor=null;await ex.cancel();if(!alive())return}
-    if(!worker)worker=new Worker('/assets/ai-worker.js?v=5',{type:'module'});
+    if(!worker)worker=new Worker('/assets/ai-worker.js?v=6',{type:'module'});
     worker.onmessage=({data})=>receive(data);
     worker.onerror=()=>{if(alive())void windowFallback(t('No se pudo iniciar el worker.','Could not start worker.'))};
     worker.postMessage(job);

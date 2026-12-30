@@ -26,3 +26,10 @@ Browser-only version of the 1.3 source, with instant demo, bilingual inventory, 
 - El runtime WebLLM usa el adaptador seleccionado y el modelo FP16/FP32 vinculado a sus características.
 - Si el worker no consigue adaptador, se reintenta con el motor WebLLM local en el contexto de página.
 - Diagnóstico de adaptador y memoria separado; información de contexto, modelo y GPU; sugerencia de reducir tamaño solo ante errores de memoria.
+
+## Web 1.3.6 — Reconocimiento LLM por etapas
+- Clasificación de cada encabezado candidato y selección independiente de las seis columnas compartidas usando respuestas JSON restringidas a opciones existentes.
+- Validación de cada respuesta, con hasta dos reintentos del campo o sección rechazado; nunca se completa una respuesta del modelo mediante reglas silenciosas.
+- Detección de contradicciones con sinónimos explícitos y columnas duplicadas; validación histórica independiente y trazabilidad visible de coordenadas.
+- Progreso por etapa, misma sesión WebGPU y pesos en RAM, sin descargar pesos para cada consulta.
+- 31 pruebas automatizadas, incluyendo respuestas simuladas correctas e inválidas y reconciliación del ejemplo multisección. La inferencia real con NVIDIA queda pendiente de prueba en el equipo del usuario.
