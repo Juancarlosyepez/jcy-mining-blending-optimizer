@@ -1,5 +1,5 @@
 import {layoutContext,interpretLayout} from './ai-layout.js';
-import {seed,scenario,clone,validate,optimize,historical,metrics,fronts,GROUPS,COL} from './engine.js';import {readFile,detect,hasUnits,makeTable,suggest,units,normalize,validateMapping,fields,req,labels,profileColumns,inferWithRules} from './importer.js';import {pdf,csv} from './report.js';import {legacyInventory} from './legacy.js';import {AI_MODELS} from './ai-config.js';import {emptyStockFilters,stockPct,filterStock,stockSummary,stockBreakdown,stockOptions} from './stock.js';
+import {seed,scenario,clone,validate,optimize,historical,metrics,fronts,GROUPS,COL} from './engine.js';import {readFile,detect,hasUnits,makeTable,suggest,units,normalize,validateMapping,fields,req,labels,profileColumns,inferWithRules} from './importer.js';import {pdf,csv} from './report.js';import {legacyInventory} from './legacy.js';import {emptyStockFilters,stockPct,filterStock,stockSummary,stockBreakdown,stockOptions} from './stock.js';
 const root=document.querySelector('#app'),modal=document.querySelector('#modal'),toast=document.querySelector('#toast');
 const S={en:false,tab:'opt',rows:clone(seed),T:10000,G:.7,tol:.03,criterion:'grade',recovery:85,scenario:'base',origin:'demo',importInfo:null,date:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),shift:'day',filter:'all',stockFilters:emptyStockFilters(),stockGroup:'front',edit:false};
 const t=(a,b)=>S.en?b:a,h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),f=(v,n=0)=>v==null||!Number.isFinite(v)?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}),ton=v=>f(v,1)+' t';
@@ -63,7 +63,7 @@ function historyView(){let a=historical(S.rows,S.T,S.G),r=S.r;return '<h2 class=
 function sensitivity(){let a=Array.from({length:13},(_,i)=>Math.max(0,S.G-.3+i*.05)).map(g=>[g,optimize(S.rows,S.T,g,S.tol,S.criterion)]);return '<h2 class="viewtitle">'+t('Sensibilidad a la ley objetivo','Target grade sensitivity')+'</h2>'+panel(t('Escenarios independientes','Independent scenarios'),table([t('Meta Au (g/t)','Target Au (g/t)'),t('Mezcla Au (g/t)','Blend Au (g/t)'),'Au (oz)',t('Estado','Status'),t('Ver escenario','View scenario')],a.map(([g,r])=>[f(g,4),f(r.grade,4),f(r.ounces,2),'<span class="access '+(r.status==='optimal'?'yes':'no')+'">'+(r.status==='optimal'?t('Factible','Feasible'):t('Inviable','Infeasible'))+'</span>','<button class="text-btn" data-g="'+g+'">'+t('Aplicar','Apply')+'</button>']))+'<p class="foot">'+t('Cada escenario se resuelve sobre el mismo stock; no se acumula consumo.','Each scenario uses the same inventory; consumption is not cumulative.')+'</p>')}
 function method(){return '<h2 class="viewtitle">'+t('Metodología y trazabilidad','Methodology & traceability')+'</h2><div class="method">'+[[t('Balance masa y oro','Mass & gold balance'),'T = Σ xᵢ · G = Σ xᵢ gᵢ / T · Oz = Σ xᵢ gᵢ / 31.1034768',t('Ley ponderada por toneladas secas.','Dry-tonnage-weighted grade.')],[t('Optimización matemática','Mathematical optimization'),'0 ≤ xᵢ ≤ stockᵢ · Σ xᵢ = T* · G* − ε ≤ G ≤ G* + ε',t('Ajuste de ley exacto en el intervalo alcanzable y programación lineal para costos.','Exact grade fitting in the attainable interval and LP for costs.')],['AI Smart Import','Qwen2.5 1.5B / 3B · WebLLM / WebGPU',t('IA local para proponer columnas; no modifica los cálculos. Requiere WebGPU y descarga temporal del modelo en RAM.','Local AI proposes column indices; it does not modify calculations. Requires WebGPU and temporary RAM model download.')],[t('Alcance operativo','Operational scope'),'Excel/VBA → Streamlit → Web',t('Prototipo de portafolio; no considera flota, secuencia ni restricciones geotécnicas. Validar antes de operar.','Portfolio prototype; no fleet, sequence or geotechnical restrictions. Validate before operating.')]].map(([a,b,c])=>'<article class="panel pad"><h2>'+a+'</h2><div class="formula">'+b+'</div><p>'+c+'</p></article>').join('')+'</div>'}
 function render(){document.documentElement.lang=S.en?'en':'es';let nav=[['opt',t('Optimizador','Optimizer'),'grid'],['stock',t('Stock mineral','Ore inventory'),'layers'],['history',t('Comparación histórica','Historical comparison'),'chart'],['scenarios',t('Escenarios','Scenarios'),'settings'],['method',t('Metodología','Methodology'),'info']];root.innerHTML='<header class="top"><div><div class="brand"><span class="mark">⟁</span><span><b>JCY</b><small>MINING ANALYTICS</small></span></div><div class="top-right"><span class="local"><i></i>'+t('Procesamiento local','Local processing')+'</span><div class="lang"><button data-lang="ES" aria-pressed="'+!S.en+'">ES</button><button data-lang="EN" aria-pressed="'+S.en+'">EN</button></div></div></div></header><div class="shell"><section class="intro"><div><div class="eyebrow">'+t('Planeamiento minero / Analítica prescriptiva','Mine planning / Prescriptive analytics')+'</div><h1>Mining Blending Optimizer</h1><p>'+t('Equilibra toneladas y ley de oro. Convierte stocks de Ore Control en un plan de extracción por bloque.','Balance tonnes and gold grade. Turn Ore Control inventory into a block-level extraction plan.')+'</p></div><div class="actions">'+button('demo',t('Probar demo','Try demo'),'secondary','bolt')+button('import',t('Importar Excel con IA','Import Excel with AI'),'primary','spark')+'</div></section><div class="source">'+icon('file')+' <b>'+(S.origin==='demo'?t('Inventario sintético','Synthetic inventory'):S.importInfo?t('Inventario histórico · STOCKS_MINERAL','Historical inventory · STOCKS_MINERAL'):t('Inventario importado','Imported inventory'))+'</b><span>'+S.rows.length+' '+t('fuentes','sources')+' · '+f(metrics(S.rows.filter(r=>r.accessible)).tonnes)+' t '+t('accesibles','accessible')+'</span><button class="text-btn" data-tab="stock">'+t('Ver inventario','View inventory')+'</button></div>'+importNotice()+'<nav>'+nav.map(([k,n,i])=>'<button data-tab="'+k+'" class="'+(S.tab===k?'active':'')+'">'+icon(i)+n+'</button>').join('')+'</nav><section class="content">'+(S.tab==='stock'?stockView():S.tab==='history'?historyView():S.tab==='scenarios'?sensitivity():S.tab==='method'?method():optView())+'</section><footer>JCY / MINING ANALYTICS · Web 1.3 + AI <span>'+t('Demostración técnica · datos sintéticos','Technical demonstration · synthetic data')+'</span></footer></div>'}
-let I=null,worker=null,busy=false,timer=null,focusBack=null;const known=['Cota banco','Proyecto disparado','Bloque','Clase mineral','Stock disponible (t)','Ley Au (g/t)','Accesible','Referencia','Costo/t'],unknown=['RL horizon','Shot campaign','Parcel tag','Feed category','Unmoved dry mass (t)','Assay Au (ppm)','Released for loading','Record tag','Haul unit cost'];
+let I=null,worker=null,mainExecutor=null,aiRunSequence=0,busy=false,timer=null,focusBack=null;const known=['Cota banco','Proyecto disparado','Bloque','Clase mineral','Stock disponible (t)','Ley Au (g/t)','Accesible','Referencia','Costo/t'],unknown=['RL horizon','Shot campaign','Parcel tag','Feed category','Unmoved dry mass (t)','Assay Au (ppm)','Released for loading','Record tag','Haul unit cost'];
 function example(weird){let raw=[weird?unknown:known,...seed.map(r=>[r.bench,r.project,r.block,r.group,r.available_t,r.grade_gpt,r.accessible?'yes':'no',r.source,r.cost_per_t])].map(r=>r.join(';')).join('\n');return new File([raw],weird?'formato-desconocido.csv':'ore-control-ejemplo.csv',{type:'text/csv'})}
 function download(blob,name,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([blob],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)}
 function complexExample(){
@@ -76,13 +76,13 @@ function complexExample(){
   return new File([rows.map(r=>r.join(';')).join('\n')],'inventario-complejo-sintetico.csv',{type:'text/csv'});
 }
 function openImport(){I={book:null,name:'',tab:null,legacy:null,quotaError:false,map:{},opts:{mass:'',grade:'',decimal:'.'},msg:'',error:'',advanced:false,progress:0,example:false};focusBack=document.activeElement;modal.hidden=false;document.body.classList.add('modal-open');renderImport();modal.querySelector('#close')?.focus()}
-function stopAI(){worker?.terminate();worker=null;busy=false;clearTimeout(timer)}
+function stopAI(){aiRunSequence++;worker?.terminate();worker=null;const ex=mainExecutor;mainExecutor=null;if(ex)void ex.cancel();busy=false;clearTimeout(timer)}
 function closeImport(){stopAI();I=null;modal.hidden=true;modal.innerHTML='';document.body.classList.remove('modal-open');focusBack?.focus()}
-function setSheet(name){I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.lastTask=null;I.flatOverride=false;I.sheet=name;I.rows=I.book.read(name);try{I.layoutCandidates=layoutContext(I.rows)}catch{I.layoutCandidates=[]};I.legacy=legacyInventory(I.rows,name);I.quotaError=false;I.msg='';I.error='';
+function setSheet(name){I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.aiFailureKind=null;I.gpuStatus='';I.lastTask=null;I.flatOverride=false;I.sheet=name;I.rows=I.book.read(name);try{I.layoutCandidates=layoutContext(I.rows)}catch{I.layoutCandidates=[]};I.legacy=legacyInventory(I.rows,name);I.quotaError=false;I.msg='';I.error='';
 if(I.legacy){I.tab=null;I.map={};return}
 I.head=detect(I.rows);I.units=hasUnits(I.rows,I.head);setTable()}
 function setTable(){I.aiInventory=null;I.aiVerified=false;I.legacy=null;I.quotaError=false;I.tab=makeTable(I.rows,I.head,I.units);I.map=suggest(I.tab.headers);I.opts={mass:units(I.tab.headers[I.map.available_t],true),grade:units(I.tab.headers[I.map.grade_gpt],false),decimal:'.'};I.msg='';I.error=''}
-async function load(file,exampleFlag=false){stopAI();let current=I;I.example=exampleFlag;I.name=file.name;I.loading=true;I.book=null;I.tab=null;I.legacy=null;I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.layoutCandidates=[];I.quotaError=false;I.msg='';I.error='';renderImport();try{let book=await readFile(file);if(I!==current)return;I.book=book;setSheet(book.names.includes('STOCKS_MINERAL')?'STOCKS_MINERAL':book.names[0]);I.advanced=false}catch(e){if(I===current)I.error=e.message}finally{if(I===current){I.loading=false;renderImport()}}}
+async function load(file,exampleFlag=false){stopAI();let current=I;I.example=exampleFlag;I.name=file.name;I.loading=true;I.book=null;I.tab=null;I.legacy=null;I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.aiFailureKind=null;I.gpuStatus='';I.layoutCandidates=[];I.quotaError=false;I.msg='';I.error='';renderImport();try{let book=await readFile(file);if(I!==current)return;I.book=book;setSheet(book.names.includes('STOCKS_MINERAL')?'STOCKS_MINERAL':book.names[0]);I.advanced=false}catch(e){if(I===current)I.error=e.message}finally{if(I===current){I.loading=false;renderImport()}}}
 function importNotice(){
   if(!S.importInfo)return '';
   const i=S.importInfo;
@@ -99,10 +99,12 @@ function legacyPanel(a){
   (v.errors.length?'<div class="error">'+v.errors.map(h).join('<br>')+'</div>':'')+(v.rows.length?stockTable(v.rows.slice(0,12)):'')+(v.rows.length>12?'<small>'+t('Primeras 12 fuentes; el inventario conservará las ','First 12 sources shown; the inventory retains all ')+v.rows.length+'.</small>':'')+'</div>';
 }
 function aiControls(a,complex){
-  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B · WebGPU · descarga temporal en RAM (sin caché persistente). El modelo interpreta los encabezados; nunca inventa valores.','Qwen2.5 1.5B · WebGPU · temporary RAM download (no persistent cache). The model interprets headers; never invents values.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
+  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B / 3B · WebGPU · descarga temporal en RAM (sin caché persistente). El modelo propone encabezados y la aplicación valida los datos.','Qwen2.5 1.5B / 3B · WebGPU · temporary RAM download (no persistent cache). The model proposes headers and the application validates the data.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
   (complex&&!busy?'<div class="sample-fallback"><span>'+t('Para equipos con mayor capacidad gráfica','For devices with more GPU memory')+'</span><button id="ai-high" class="text-btn">'+t('Usar Qwen 3B','Use Qwen 3B')+'</button></div>':'')+(!complex?'<div class="sample-fallback"><span>'+t('¿El Excel contiene varias tablas o secciones?','Does the workbook contain multiple tables or sections?')+'</span><button id="ai-layout" class="text-btn" '+(busy?'disabled':'')+'>'+t('Interpretar estructura compleja','Interpret complex structure')+'</button></div>':'')+
+  (a.gpuStatus?'<p class="muted gpu-status">'+h(a.gpuStatus)+'</p>':'')+
   (a.msg?'<div class="ai-progress '+(a.aiFailed?'quota-warning':'')+'" role="status">'+h(a.msg)+(busy?'<progress max="1" value="'+a.progress+'"></progress><button id="cancel" class="text-btn">'+t('Cancelar','Cancel')+'</button>':'')+'</div>':'')+
-  (!busy&&a.aiFailed?'<div class="sample-fallback"><span>'+t('Si tu GPU tiene poca memoria, prueba el modelo ligero (menor precisión).','If GPU memory is limited, try the lightweight model (lower accuracy).')+'</span><button id="ai-light" class="text-btn">'+t('Reintentar con 0.5B','Retry with 0.5B')+'</button></div>':'');
+  (!busy&&a.aiFailed&&a.aiFailureKind==='gpu'?'<div class="sample-fallback"><span>'+t('Ningún modo obtuvo un adaptador WebGPU. Comprueba la aceleración gráfica y WebGPU en chrome://gpu. Cambiar el tamaño del modelo no resuelve este error.','Neither mode obtained a WebGPU adapter. Check graphics acceleration and WebGPU on chrome://gpu. Changing model size does not fix this error.')+'</span><a class="text-btn" target="_blank" rel="noopener" href="https://jcy-mining-blending-optimizer.juancarlosyepezc.chatgpt.site">'+t('Abrir en otra pestaña','Open in another tab')+'</a></div>':'')+
+  (!busy&&a.aiFailed&&a.aiFailureKind==='memory'?'<div class="sample-fallback"><span>'+t('Si tu GPU tiene poca memoria, prueba el modelo ligero (menor precisión).','If GPU memory is limited, try the lightweight model (lower accuracy).')+'</span><button id="ai-light" class="text-btn">'+t('Reintentar con 0.5B','Retry with 0.5B')+'</button></div>':'');
 }
 function complexPanel(a){
   return '<div class="import-section"><h3>'+t('Posible inventario multisección','Possible multi-section inventory')+'</h3>'+select('sheet',t('Hoja','Sheet'),a.book.names.map(x=>[x,x]),a.sheet)+'<p class="muted">'+a.layoutCandidates.length+' '+t('encabezados candidatos. Qwen determinará qué secciones corresponden al inventario y qué columnas representan la existencia, la ley y el acceso.','candidate headers. Qwen will determine which sections belong to inventory and which columns contain remaining stock, grade and access.')+'</p>'+aiControls(a,true)+'<button id="flat-format" class="text-btn" '+(busy?'disabled':'')+'>'+t('Usar formato de una sola tabla','Use single-table format')+'</button></div>';
@@ -124,55 +126,76 @@ function renderImport(){
   modal.querySelector('.modal-body').scrollTop=scroll;
 }
 function fillUnits(a){a.opts.mass=a.opts.mass||units(a.tab.headers[a.map.available_t],true);a.opts.grade=a.opts.grade||units(a.tab.headers[a.map.grade_gpt],false)}
-function applyRules(a,prefix=''){a.aiVerified=false;a.aiFailed=false;
+function applyRules(a,prefix=''){a.aiVerified=false;a.aiFailed=false;a.aiFailureKind=null;a.gpuStatus='';
   a.map=inferWithRules(a.tab,a.map);fillUnits(a);const n=req.filter(k=>a.map[k]!==undefined).length;
   a.msg=prefix+(prefix?' · ':'')+t('Reglas locales (sin IA): ','Local rules (no AI): ')+n+'/7 '+t('campos reconocidos. Revisa las unidades y los datos.','fields recognized. Review units and data.');
   a.advanced=n!==7;
 }
-function aiFailure(a,error){
-  if(I!==a)return;stopAI();a.aiVerified=false;a.aiFailed=true;
-  a.msg=t('IA no completada: ','AI did not complete: ')+String(error||'').slice(0,240);
+function aiFailure(a,error,kind='other'){
+  if(I!==a)return;stopAI();a.aiVerified=false;a.aiFailed=true;a.aiFailureKind=kind;
+  a.msg=t('IA no completada: ','AI did not complete: ')+String(error||'').slice(0,600);
   renderImport();
 }
 async function runAI(task='columns',tier='standard'){
-  if(!I?.rows||busy)return;const a=I;a.aiInventory=null;a.aiVerified=false;a.aiFailed=false;a.lastTask=task;
-  if(!navigator.gpu){aiFailure(a,t('WebGPU no disponible','WebGPU unavailable'));return}
+  if(!I?.rows||busy)return;const a=I;a.aiInventory=null;a.aiVerified=false;a.aiFailed=false;a.aiFailureKind=null;a.gpuStatus='';a.lastTask=task;
   let candidates;
   try{if(task==='layout'){candidates=layoutContext(a.rows);if(candidates.length<2)throw Error(t('No se encontraron varias secciones candidatas.','No multiple section candidates found.'))}
     else if(!a.tab||a.tab.headers.length>60||a.tab.headers.join(' ').length>2400)throw Error(t('Demasiadas columnas; intenta estructura compleja.','Too many columns; try complex structure.'))}
   catch(e){aiFailure(a,e.message);return}
-  busy=true;a.msg=t('Comprobando GPU; preparando descarga en RAM…','Checking GPU; preparing RAM download…');a.progress=0;renderImport();
+  busy=true;const run=++aiRunSequence;let workerError='',fallbackUsed=false;
+  const alive=()=>I===a&&busy&&run===aiRunSequence;
+  const job=task==='layout'?{task,candidates,tier}:{task,headers:a.tab.headers,profiles:profileColumns(a.tab),tier};
+  a.msg=t('Comprobando WebGPU desde el motor…','Checking WebGPU from the engine…');a.progress=0;renderImport();
+  const windowFallback=async(error)=>{
+    if(!alive()||fallbackUsed)return;
+    fallbackUsed=true;workerError=String(error||'');worker?.terminate();worker=null;
+    a.msg=t('El worker no obtuvo GPU; probando WebGPU directamente en la página…','The worker could not access the GPU; trying WebGPU directly in the page…');a.progress=0;renderImport();
+    try{
+      if(!mainExecutor){
+        const {createAIExecutor}=await import('./ai-engine.js');
+        if(!alive())return;
+        mainExecutor=createAIExecutor('page',receive);
+      }
+      await mainExecutor.run(job);
+    }catch(e){if(alive())aiFailure(a,workerError+' | '+String(e.message||e))}
+  };
+  function receive(data){
+    if(!alive())return;
+    if(data.type==='adapter'){
+      a.gpuStatus=(data.context==='page'?t('Página','Page'):'Worker')+' · '+data.adapter+' · '+data.model;
+      renderImport();return;
+    }
+    if(data.type==='progress'){a.msg=data.text;a.progress=data.progress||0;renderImport();return}
+    if(data.type==='error'){
+      if(data.context==='worker'&&!fallbackUsed&&data.kind==='gpu'){void windowFallback(data.error);return}
+      aiFailure(a,(data.context==='page'&&workerError&&data.kind==='gpu'?'Worker: '+workerError+' | '+t('Página: ','Page: '):'')+data.error,data.kind);return;
+    }
+    if(data.type!=='result')return;
+    clearTimeout(timer);busy=false;
+    try{
+      if(task==='layout'){
+        a.aiInventory=interpretLayout(data.mapping,a.rows,a.sheet,candidates,a.legacy);
+        a.aiVerified=true;
+        a.msg=t('LLM ejecutado: ','LLM ran: ')+data.model+' · '+a.aiInventory.sections.length+' '+t('secciones validadas; coordenadas y datos verificados.','sections validated; coordinates and data checked.');
+      }else{
+        const m=validateMapping(data.mapping,a.tab.headers);
+        a.map=m;a.opts={mass:units(a.tab.headers[m.available_t],true),grade:units(a.tab.headers[m.grade_gpt],false),decimal:'.'};
+        const n=req.filter(k=>m[k]!==undefined).length;a.aiVerified=n===7;a.advanced=true;
+        a.msg=t('LLM ejecutado: ','LLM ran: ')+data.model+' · '+n+'/7 '+t('campos propuestos por el modelo. Confirma unidades y vista previa.','fields proposed by the model. Confirm units and preview.');
+      }
+      renderImport();
+    }catch(e){a.aiInventory=null;aiFailure(a,e.message)}
+  }
+  timer=setTimeout(()=>{if(alive())aiFailure(a,t('Tiempo agotado','Timed out'))},900000);
   try{
-    const gpu=await navigator.gpu.requestAdapter();
-    if(!gpu)throw Error(t('No se encontró adaptador WebGPU.','No WebGPU adapter found.'));
-    if(I!==a||!busy)return;
-    const fp16=gpu.features.has('shader-f16');
-    const model=tier==='light'?(fp16?AI_MODELS.fp16:AI_MODELS.fp32):tier==='high'?(fp16?AI_MODELS.high16:AI_MODELS.high32):(fp16?AI_MODELS.precise16:AI_MODELS.precise32);
-    if(!worker)worker=new Worker('/assets/ai-worker.js?v=4',{type:'module'});
-    worker.onmessage=({data})=>{
-      if(I!==a||!busy)return;
-      if(data.type==='progress'){a.msg=data.text;a.progress=data.progress||0;renderImport();return}
-      if(data.type==='error'){aiFailure(a,data.error);return}
-      if(data.type!=='result')return;
-      clearTimeout(timer);busy=false;
-      try{
-        if(task==='layout'){
-          a.aiInventory=interpretLayout(data.mapping,a.rows,a.sheet,candidates,a.legacy);
-          a.aiVerified=true;
-          a.msg=t('LLM ejecutado: ','LLM ran: ')+data.model+' · '+a.aiInventory.sections.length+' '+t('secciones validadas; coordenadas y datos verificados.','sections validated; coordinates and data checked.');
-        }else{
-          const m=validateMapping(data.mapping,a.tab.headers);
-          a.map=m;a.opts={mass:units(a.tab.headers[m.available_t],true),grade:units(a.tab.headers[m.grade_gpt],false),decimal:'.'};
-          const n=req.filter(k=>m[k]!==undefined).length;a.aiVerified=n===7;a.advanced=true;
-          a.msg=t('LLM ejecutado: ','LLM ran: ')+data.model+' · '+n+'/7 '+t('campos propuestos por el modelo. Confirma unidades y vista previa.','fields proposed by the model. Confirm units and preview.');
-        }
-        renderImport();
-      }catch(e){a.aiInventory=null;aiFailure(a,e.message)}
-    };
-    worker.onerror=()=>aiFailure(a,t('No se pudo cargar el motor.','Could not load the engine.'));
-    worker.postMessage(task==='layout'?{task,candidates,model}:{task,headers:a.tab.headers,profiles:profileColumns(a.tab),model});
-    timer=setTimeout(()=>{if(I===a&&busy)aiFailure(a,t('Tiempo agotado','Timed out'))},900000);
-  }catch(e){aiFailure(a,e.message)}
+    // The normal UI's adapter probe is not authoritative for a dedicated worker.
+    // Only the context that actually executes Qwen selects its adapter and precision.
+    if(mainExecutor){const ex=mainExecutor;mainExecutor=null;await ex.cancel();if(!alive())return}
+    if(!worker)worker=new Worker('/assets/ai-worker.js?v=5',{type:'module'});
+    worker.onmessage=({data})=>receive(data);
+    worker.onerror=()=>{if(alive())void windowFallback(t('No se pudo iniciar el worker.','Could not start worker.'))};
+    worker.postMessage(job);
+  }catch(e){if(alive())void windowFallback(e.message)}
 }
 root.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.lang){S.en=b.dataset.lang==='EN';render();return}if(b.dataset.tab){S.tab=b.dataset.tab;S.edit=false;render();return}if(b.dataset.stockGroup){S.stockGroup=b.dataset.stockGroup;render();return}if(b.dataset.g){S.G=Number(b.dataset.g);S.tab='opt';calc();render();return}if(b.dataset.delete!==undefined){if(S.rows.length>1)S.rows.splice(Number(b.dataset.delete),1);calc();render();return}switch(b.id){case'demo':case'reset':demo();break;case'import':openImport();break;case'run':calc();render();message(t('Optimización actualizada','Optimization updated'));break;case'stock-reset':S.stockFilters=emptyStockFilters();render();break;case'edit':S.edit=!S.edit;if(S.edit)S.filter='all';render();break;case'add':S.stockFilters=emptyStockFilters();S.filter='all';if(S.rows.length<2000)S.rows.push({bench:'3408',project:'000',block:'A',group:'MG',available_t:0,grade_gpt:.5,accessible:true,cost_per_t:0,source:'NEW-'+Date.now()});calc();render();break;case'pdf':if(S.r.status==='optimal'){if(!S.date){message(t('Indica fecha','Choose date'));return}pdf({r:S.r,T:S.T,G:S.G,tol:S.tol,date:S.date,shift:S.shift==='day'?t('Día','Day'):S.shift==='night'?t('Noche','Night'):t('Periodo completo','Full period'),en:S.en,origin:S.origin==='demo'?t('SIMULACIÓN SINTÉTICA','SYNTHETIC DEMO'):t('INVENTARIO IMPORTADO','IMPORTED INVENTORY')}).save('JCY_Blending_'+S.date+'.pdf')}break;case'csv':download(csv(S.r.detail.filter(x=>x.allocated_t>1e-8)),'JCY_plan.csv','text/csv;charset=utf-8');break}});
 root.addEventListener('input',e=>{if(e.target.id==='recovery'){S.recovery=Number(e.target.value);document.querySelector('#rec').textContent=S.recovery+'%'}});

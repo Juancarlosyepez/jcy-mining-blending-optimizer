@@ -20,3 +20,9 @@ Browser-only version of the 1.3 source, with instant demo, bilingual inventory, 
 - La respuesta se valida; si el libro coincide con el formato histórico, se contrasta con el lector determinístico y no se sustituye silenciosamente una respuesta incorrecta.
 - Ejemplo sintético multisección, sin datos del libro original.
 - 23 pruebas unitarias aprobadas; verificación de la respuesta simulada con el Excel original. Inferencia WebGPU real aún pendiente de hardware compatible.
+
+## Web 1.3.5 — Negociación WebGPU
+- El propio contexto que ejecuta Qwen selecciona el adaptador: alta potencia, preferencia predeterminada y bajo consumo, sin forzar adaptadores inseguros.
+- El runtime WebLLM usa el adaptador seleccionado y el modelo FP16/FP32 vinculado a sus características.
+- Si el worker no consigue adaptador, se reintenta con el motor WebLLM local en el contexto de página.
+- Diagnóstico de adaptador y memoria separado; información de contexto, modelo y GPU; sugerencia de reducir tamaño solo ante errores de memoria.

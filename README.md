@@ -3,3 +3,5 @@ Browser-native migration of Fase 1.3. Original Python project and workbook not m
 Numerical grade mode uses exact attainable grade interval and bounded transfers; cost mode uses continuous LP. Historical NNLS may have different but equivalent feasible factors vs. SciPy due to nonunique optima. Independent checks enforce mass, grade, accessibility and source limits. No fleet or mine sequencing. A4 landscape PDF includes grade colors and front summary. Pending real WebGPU inference on compatible hardware.
 
 Historical workbook: detect the three STOCKS_MINERAL sections structurally, import cached remaining tonnes and grades only, preserve excluded-row references and read the cached daily target. The original workbook is never bundled.
+
+GPU negotiation: the WebLLM runtime and its preflight share the selected adapter. Try high-performance, browser default and low-power within the executing context. If the worker cannot obtain a compatible adapter, retry Qwen in the page context. No unsafe/software adapter forcing. GPU errors and memory errors are reported separately.
