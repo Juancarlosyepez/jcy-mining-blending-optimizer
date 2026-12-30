@@ -33,3 +33,10 @@ Browser-only version of the 1.3 source, with instant demo, bilingual inventory, 
 - Detección de contradicciones con sinónimos explícitos y columnas duplicadas; validación histórica independiente y trazabilidad visible de coordenadas.
 - Progreso por etapa, misma sesión WebGPU y pesos en RAM, sin descargar pesos para cada consulta.
 - 31 pruebas automatizadas, incluyendo respuestas simuladas correctas e inválidas y reconciliación del ejemplo multisección. La inferencia real con NVIDIA queda pendiente de prueba en el equipo del usuario.
+
+## Web 1.3.7 — Reconocimiento semántico de respuesta breve
+- Las etiquetas inequívocas de clase de mineral se leen literalmente como datos, sin exigir que un modelo adivine información explícita; las clases ambiguas siguen requiriendo interpretación.
+- Cada columna se selecciona mediante inferencia real de Qwen con opciones numeradas y salida textual breve, sin gramática JSON (las respuestas se comprueban contra las opciones y las etiquetas).
+- Las opciones rechazadas por contradicción semántica no se reutilizan; se repite únicamente la decisión fallida. Nunca se completa un campo con reglas si Qwen no lo resuelve.
+- Diagnóstico visible con origen de cada decisión, respuesta, selección y resultado de validación.
+- 33 pruebas automatizadas de contrato y procesamiento con respuestas simuladas; reconciliación del archivo histórico y del ejemplo sintético. La calidad real de inferencia debe validarse en WebGPU.

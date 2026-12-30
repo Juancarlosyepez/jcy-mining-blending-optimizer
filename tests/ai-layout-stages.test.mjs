@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recognizeLayout} from '../src/ai-layout-stages.js';
+import {recognizeLayout,parseOption} from '../src/ai-layout-stages.js';
 import {layoutContext,interpretLayout} from '../src/ai-layout.js';
 import {seed,metrics} from '../src/engine.js';
 import {legacyInventory} from '../src/legacy.js';
@@ -17,19 +17,19 @@ function synthetic(){
   return rows.map(r=>r.map(String));
 }
 const expected={accessible:'K',grade_gpt:'G',available_t:'J',bench:'D',project:'E',block:'F'};
-const group=c=>Object.values(c.columns).some(x=>x.startsWith('HIGH GRADE'))?'HG':Object.values(c.columns).some(x=>x.startsWith('MEDIUM GRADE'))?'MG':Object.values(c.columns).some(x=>x.startsWith('LOW GRADE'))?'LG':'IGNORE';
-const answer=(c,question)=>question.startsWith('section:')?group(c.find(x=>x.row===Number(question.split(':')[1]))):expected[question];
+const reply=(q,choice)=>String(q.options.indexOf(choice)+1);
 
-test('staged LLM contract: every section and field is queried and reconciles actual demo stock',async()=>{
-  const r=synthetic(),c=layoutContext(r),queries=[],stages=[];
+test('literal section labels and real field queries reconcile demo stock',async()=>{
+  const r=synthetic(),c=layoutContext(r),queries=[],stages=[],trace=[];
   const result=await recognizeLayout(c,async q=>{
-    queries.push(q.question);const choice=answer(c,q.question);
-    assert.ok(q.schema.properties.choice.enum.includes(choice));
-    assert.equal(q.schema.properties.choice.type,'string');
-    assert.ok(!q.schema.properties.choice.enum.includes(null));
-    return {choice};
-  },{progress:s=>stages.push(s)});
-  assert.equal(c.length,3);assert.equal(queries.length,9);assert.equal(stages.at(-1).step,9);
+    queries.push(q.question);
+    assert.ok(q.options.includes(expected[q.question]));
+    assert.match(q.prompt,/option number only/i);
+    return reply(q,expected[q.question]);
+  },{progress:s=>stages.push(s),onDecision:d=>trace.push(d)});
+  assert.equal(c.length,3);assert.equal(queries.length,6);assert.equal(stages.at(-1).step,9);
+  assert.equal(trace.filter(t=>t.method==='literal').length,3);
+  assert.equal(trace.filter(t=>t.method==='llm'&&t.accepted).length,6);
   assert.deepEqual(result.mapping,expected);
   assert.deepEqual(result.sections.map(s=>s.group),['HG','MG','LG']);
   const v=interpretLayout(result,r,'CSV',c);assert.equal(v.rows.length,7);
@@ -37,24 +37,40 @@ test('staged LLM contract: every section and field is queried and reconciles act
   assert.equal(metrics(v.rows.filter(x=>x.accessible)).tonnes,23500);
 });
 
-test('reject invalid model picks, retry only that field, and never fill from rules',async()=>{
-  const c=layoutContext(synthetic()),calls=[];
+test('reject wrong model picks and retry same field without filling from rules',async()=>{
+  const c=layoutContext(synthetic()),calls=[],trace=[];
   const result=await recognizeLayout(c,async q=>{
     calls.push([q.question,q.attempt]);
-    if(q.question==='bench'&&q.attempt===0)return {choice:'E'};
-    if(q.question==='bench'&&q.attempt===1){assert.match(q.prompt,/Previous answer was rejected/);return {choice:'NONE'}}
-    return {choice:answer(c,q.question)};
-  });
+    if(q.question==='bench'&&q.attempt===0)return reply(q,'E');
+    if(q.question==='bench'&&q.attempt===1){
+      assert.match(q.prompt,/Previous answer was rejected/);
+      assert.ok(!q.options.includes('E'));
+      return reply(q,'NONE');
+    }
+    return reply(q,expected[q.question]);
+  },{onDecision:d=>trace.push(d)});
   assert.equal(result.mapping.bench,'D');
   assert.equal(calls.filter(([f])=>f==='bench').length,3);
   assert.equal(calls.filter(([f])=>f==='block').length,1);
-  await assert.rejects(()=>recognizeLayout(c,async q=>({choice:q.question==='bench'?'NONE':answer(c,q.question)})),/Bench \/ Banco/);
+  assert.equal(trace.filter(d=>d.question==='bench'&&!d.accepted).length,2);
+  await assert.rejects(()=>recognizeLayout(c,async q=>reply(q,q.question==='bench'?'NONE':expected[q.question])),/Bench \/ Banco/);
 });
 
-test('duplicate columns cannot leak into extraction and explicit ore class is verified',async()=>{
-  const c=layoutContext(synthetic());
-  await assert.rejects(()=>recognizeLayout(c,async q=>({choice:q.question==='project'?'D':answer(c,q.question)})),/Project \/ Proyecto/);
-  await assert.rejects(()=>recognizeLayout(c,async q=>({choice:q.question.startsWith('section:')?'HG':answer(c,q.question)})),/Sección/);
+test('plain text option parsing rejects unrelated numbers and invalid choices',()=>{
+  assert.equal(parseOption('2',5),1);
+  assert.equal(parseOption('Answer: 2',5),1);
+  assert.equal(parseOption('2. Column K',5),1);
+  assert.equal(parseOption('3.',5),2);
+  for(const raw of ['The stock is 3408','7','0','2 or 3','', 'IGNORE', '{"choice":"2"}']){
+    assert.equal(parseOption(raw,5),-1,raw);
+  }
+});
+
+test('duplicate explicit sections and duplicate field choices are rejected',async()=>{
+  const r=synthetic(),c=layoutContext(r);
+  await assert.rejects(()=>recognizeLayout(c,async q=>reply(q,q.question==='project'?'D':expected[q.question])),/Project \/ Proyecto/);
+  const duplicate=[...c,{...c[0],row:999}];
+  await assert.rejects(()=>recognizeLayout(duplicate,async q=>reply(q,expected[q.question])),/Etiqueta de mineral repetida/);
 });
 
 test('historical-like independently verified mapping, report ignored',async()=>{
@@ -66,12 +82,31 @@ test('historical-like independently verified mapping, report ignored',async()=>{
   r.push(['','','Block','Banco','Proyecto','Min','LEY','OZ','Block'],['','','X',3408,1,100,.5,2,'X']);
   const ref=legacyInventory(r);assert.ok(ref);
   const c=layoutContext(r);assert.equal(c.length,4);
-  const result=await recognizeLayout(c,async q=>{
-    if(!q.question.startsWith('section:'))return {choice:expected[q.question]};
-    const item=c.find(x=>x.row===Number(q.question.split(':')[1]));
-    const g=groups.findIndex(g=>Object.values(item.columns).some(x=>x.startsWith(g)));
-    return {choice:['HG','MG','LG'][g]||'IGNORE'};
-  });
+  const trace=[];
+  const result=await recognizeLayout(c,async q=>reply(q,expected[q.question]),{onDecision:d=>trace.push(d)});
+  assert.equal(trace.filter(d=>d.method==='structure'&&d.choice==='IGNORE').length,1);
   const v=interpretLayout(result,r,'STOCKS_MINERAL',c,ref);
   assert.deepEqual(v.rows,ref.rows);assert.deepEqual(v.excluded,ref.excluded);
+});
+
+test('ambiguous section and unfamiliar field labels require model choices',async()=>{
+  const r=synthetic();
+  for(const row of r){
+    if(row[2]==='HIGH GRADE')row[2]='Premium ore';
+    if(row[2]==='MEDIUM GRADE')row[2]='Intermediate ore';
+    if(row[2]==='LOW GRADE')row[2]='Lean ore';
+    if(row[3]==='RL horizon')row[3]='Vertical mining level';
+    if(row[4]==='Shot campaign')row[4]='Blast event identifier';
+  }
+  const c=layoutContext(r),trace=[];
+  const groupNames=['HG','MG','LG'];
+  const result=await recognizeLayout(c,async q=>{
+    if(q.question.startsWith('section:')){
+      const index=c.findIndex(x=>x.row===Number(q.question.split(':')[1]));
+      return reply(q,groupNames[index]);
+    }
+    return reply(q,expected[q.question]);
+  },{onDecision:d=>trace.push(d)});
+  assert.equal(trace.filter(d=>d.method==='llm'&&d.accepted).length,9);
+  assert.equal(metrics(interpretLayout(result,r,'CSV',c).rows).tonnes,25300);
 });

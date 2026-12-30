@@ -35,12 +35,11 @@ export function createAIExecutor(context,emit){
         post(g,{type:'progress',progress:1,text:'LLM inference…'});
         let j;
         if(data.task==='layout'){
-          j=await recognizeLayout(data.candidates,async ({system,prompt,schema})=>{
+          j=await recognizeLayout(data.candidates,async ({system,prompt})=>{
             if(g!==generation)throw Error('Cancelled');
-            const c=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:0,max_tokens:64,response_format:{type:'json_object',schema:JSON.stringify(schema)}});
-            if(c.choices[0].finish_reason==='length')return null;
-            try{return JSON.parse(c.choices[0].message.content.trim())}catch{return null}
-          },{check:()=>{if(g!==generation)throw Error('Cancelled')},progress:stage=>post(g,{type:'layout-stage',...stage})});
+            const c=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:0,max_tokens:32});
+            return c.choices[0]?.message?.content||'';
+          },{check:()=>{if(g!==generation)throw Error('Cancelled')},progress:stage=>post(g,{type:'layout-stage',...stage}),onDecision:decision=>post(g,{type:'layout-trace',...decision})});
         }else{
           const evidence=data.headers.map((h,i)=>({i,header:String(h).slice(0,100),profile:data.profiles?.[i]||''}));
           const c=await engine.chat.completions.create({messages:[{role:'system',content:columnSystem},{role:'user',content:JSON.stringify(evidence)}],temperature:0,max_tokens:400,response_format:{type:'json_object'}});

@@ -78,7 +78,7 @@ function complexExample(){
 function openImport(){I={book:null,name:'',tab:null,legacy:null,quotaError:false,map:{},opts:{mass:'',grade:'',decimal:'.'},msg:'',error:'',advanced:false,progress:0,example:false};focusBack=document.activeElement;modal.hidden=false;document.body.classList.add('modal-open');renderImport();modal.querySelector('#close')?.focus()}
 function stopAI(){aiRunSequence++;worker?.terminate();worker=null;const ex=mainExecutor;mainExecutor=null;if(ex)void ex.cancel();busy=false;clearTimeout(timer)}
 function closeImport(){stopAI();I=null;modal.hidden=true;modal.innerHTML='';document.body.classList.remove('modal-open');focusBack?.focus()}
-function setSheet(name){I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.aiFailureKind=null;I.gpuStatus='';I.lastTask=null;I.flatOverride=false;I.sheet=name;I.rows=I.book.read(name);try{I.layoutCandidates=layoutContext(I.rows)}catch{I.layoutCandidates=[]};I.legacy=legacyInventory(I.rows,name);I.quotaError=false;I.msg='';I.error='';
+function setSheet(name){I.aiInventory=null;I.aiVerified=false;I.aiFailed=false;I.aiFailureKind=null;I.aiTrace=[];I.gpuStatus='';I.lastTask=null;I.flatOverride=false;I.sheet=name;I.rows=I.book.read(name);try{I.layoutCandidates=layoutContext(I.rows)}catch{I.layoutCandidates=[]};I.legacy=legacyInventory(I.rows,name);I.quotaError=false;I.msg='';I.error='';
 if(I.legacy){I.tab=null;I.map={};return}
 I.head=detect(I.rows);I.units=hasUnits(I.rows,I.head);setTable()}
 function setTable(){I.aiInventory=null;I.aiVerified=false;I.legacy=null;I.quotaError=false;I.tab=makeTable(I.rows,I.head,I.units);I.map=suggest(I.tab.headers);I.opts={mass:units(I.tab.headers[I.map.available_t],true),grade:units(I.tab.headers[I.map.grade_gpt],false),decimal:'.'};I.msg='';I.error=''}
@@ -99,15 +99,21 @@ function legacyPanel(a){
   (v.errors.length?'<div class="error">'+v.errors.map(h).join('<br>')+'</div>':'')+(v.rows.length?stockTable(v.rows.slice(0,12)):'')+(v.rows.length>12?'<small>'+t('Primeras 12 fuentes; el inventario conservará las ','First 12 sources shown; the inventory retains all ')+v.rows.length+'.</small>':'')+'</div>';
 }
 function aiControls(a,complex){
-  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B / 3B · WebGPU · descarga temporal en RAM (sin caché persistente). El modelo identifica secciones y campos por etapas; la aplicación valida los datos.','Qwen2.5 1.5B / 3B · WebGPU · temporary RAM download (no persistent cache). The model identifies sections and fields in stages; the application validates the data.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
+  return '<div class="ai-box"><div class="ai-symbol">'+icon('spark')+'</div><div><b>'+t('Interpretación con IA local','Local AI interpretation')+'</b><p>'+t('Qwen2.5 1.5B / 3B · WebGPU · descarga temporal en RAM (sin caché persistente). Las clases explícitas se leen como datos; Qwen interpreta cada columna y la aplicación valida el resultado.','Qwen2.5 1.5B / 3B · WebGPU · temporary RAM download (no persistent cache). Explicit class titles are read as data; Qwen interprets each column and the application validates the result.')+'</p></div><button id="'+(complex?'ai-layout':'ai')+'" class="btn primary" '+(busy?'disabled':'')+'>'+icon('spark')+(busy?t('Procesando…','Processing…'):complex?t('Interpretar estructura con IA','Interpret structure with AI'):t('Interpretar con IA','Interpret with AI'))+'</button></div>'+
   (complex&&!busy?'<div class="sample-fallback"><span>'+t('Para equipos con mayor capacidad gráfica','For devices with more GPU memory')+'</span><button id="ai-high" class="text-btn">'+t('Usar Qwen 3B','Use Qwen 3B')+'</button></div>':'')+(!complex?'<div class="sample-fallback"><span>'+t('¿El Excel contiene varias tablas o secciones?','Does the workbook contain multiple tables or sections?')+'</span><button id="ai-layout" class="text-btn" '+(busy?'disabled':'')+'>'+t('Interpretar estructura compleja','Interpret complex structure')+'</button></div>':'')+
   (a.gpuStatus?'<p class="muted gpu-status">'+h(a.gpuStatus)+'</p>':'')+
   (a.msg?'<div class="ai-progress '+(a.aiFailed?'quota-warning':'')+'" role="status">'+h(a.msg)+(busy?'<progress max="1" value="'+a.progress+'"></progress><button id="cancel" class="text-btn">'+t('Cancelar','Cancel')+'</button>':'')+'</div>':'')+
+  (!busy&&a.aiTrace?.length?aiTracePanel(a.aiTrace):'')+
   (!busy&&a.aiFailed&&a.aiFailureKind==='gpu'?'<div class="sample-fallback"><span>'+t('Ningún modo obtuvo un adaptador WebGPU. Comprueba la aceleración gráfica y WebGPU en chrome://gpu. Cambiar el tamaño del modelo no resuelve este error.','Neither mode obtained a WebGPU adapter. Check graphics acceleration and WebGPU on chrome://gpu. Changing model size does not fix this error.')+'</span><a class="text-btn" target="_blank" rel="noopener" href="https://jcy-mining-blending-optimizer.juancarlosyepezc.chatgpt.site">'+t('Abrir en otra pestaña','Open in another tab')+'</a></div>':'')+
   (!busy&&a.aiFailed&&a.aiFailureKind==='memory'?'<div class="sample-fallback"><span>'+t('Si tu GPU tiene poca memoria, prueba el modelo ligero (menor precisión).','If GPU memory is limited, try the lightweight model (lower accuracy).')+'</span><button id="ai-light" class="text-btn">'+t('Reintentar con 0.5B','Retry with 0.5B')+'</button></div>':'');
 }
+function aiTracePanel(trace){
+  const name=q=>q.startsWith('section:')?t('Fila ','Row ')+q.split(':')[1]:(labels[q]?.[S.en?1:0]||q);
+  const mode=d=>d.method==='literal'?t('Etiqueta del archivo','File label'):d.method==='structure'?t('Estructura','Structure'):'Qwen';
+  return '<details class="advanced"><summary>'+t('Ver decisiones y respuestas del modelo','View model decisions and responses')+'</summary>'+table([t('Campo / sección','Field / section'),t('Origen','Source'),t('Respuesta','Response'),t('Selección','Selection'),t('Estado','Status')],trace.map(d=>[h(name(d.question)),h(mode(d)),h(d.raw||'—'),h(d.choice||'—'),'<span class="access '+(d.accepted?'yes':'no')+'">'+(d.accepted?t('Válida','Valid'):t('Rechazada','Rejected'))+'</span>']))+'</details>';
+}
 function complexPanel(a){
-  return '<div class="import-section"><h3>'+t('Posible inventario multisección','Possible multi-section inventory')+'</h3>'+select('sheet',t('Hoja','Sheet'),a.book.names.map(x=>[x,x]),a.sheet)+'<p class="muted">'+a.layoutCandidates.length+' '+t('encabezados candidatos. Qwen determinará qué secciones corresponden al inventario y qué columnas representan la existencia, la ley y el acceso.','candidate headers. Qwen will determine which sections belong to inventory and which columns contain remaining stock, grade and access.')+'</p>'+aiControls(a,true)+'<button id="flat-format" class="text-btn" '+(busy?'disabled':'')+'>'+t('Usar formato de una sola tabla','Use single-table format')+'</button></div>';
+  return '<div class="import-section"><h3>'+t('Posible inventario multisección','Possible multi-section inventory')+'</h3>'+select('sheet',t('Hoja','Sheet'),a.book.names.map(x=>[x,x]),a.sheet)+'<p class="muted">'+a.layoutCandidates.length+' '+t('encabezados candidatos. Las clases explícitas se conservan. Qwen determina qué columnas corresponden al inventario.','candidate headers. Explicit classes are preserved. Qwen determines which columns correspond to inventory.')+'</p>'+aiControls(a,true)+'<button id="flat-format" class="text-btn" '+(busy?'disabled':'')+'>'+t('Usar formato de una sola tabla','Use single-table format')+'</button></div>';
 }
 function genericPanel(a,v){
   const n=req.filter(k=>a.map[k]!==undefined).length,valid=v&&!v.errors.length&&v.rows.length;
@@ -137,7 +143,7 @@ function aiFailure(a,error,kind='other'){
   renderImport();
 }
 async function runAI(task='columns',tier='standard'){
-  if(!I?.rows||busy)return;const a=I;a.aiInventory=null;a.aiVerified=false;a.aiFailed=false;a.aiFailureKind=null;a.gpuStatus='';a.lastTask=task;
+  if(!I?.rows||busy)return;const a=I;a.aiInventory=null;a.aiVerified=false;a.aiFailed=false;a.aiFailureKind=null;a.aiTrace=[];a.gpuStatus='';a.lastTask=task;
   let candidates;
   try{if(task==='layout'){candidates=layoutContext(a.rows);if(candidates.length<2)throw Error(t('No se encontraron varias secciones candidatas.','No multiple section candidates found.'))}
     else if(!a.tab||a.tab.headers.length>60||a.tab.headers.join(' ').length>2400)throw Error(t('Demasiadas columnas; intenta estructura compleja.','Too many columns; try complex structure.'))}
@@ -167,6 +173,7 @@ async function runAI(task='columns',tier='standard'){
     }
     if(data.type==='progress'){a.msg=data.text;a.progress=data.progress||0;renderImport();return}
     if(data.type==='layout-stage'){a.msg=t(data.es,data.en)+' · '+data.step+'/'+data.total;a.progress=(data.step-1)/data.total;renderImport();return}
+    if(data.type==='layout-trace'){a.aiTrace.push(data);return}
     if(data.type==='error'){
       if(data.context==='worker'&&!fallbackUsed&&data.kind==='gpu'){void windowFallback(data.error);return}
       aiFailure(a,(data.context==='page'&&workerError&&data.kind==='gpu'?'Worker: '+workerError+' | '+t('Página: ','Page: '):'')+data.error,data.kind);return;
@@ -177,7 +184,7 @@ async function runAI(task='columns',tier='standard'){
       if(task==='layout'){
         a.aiInventory=interpretLayout(data.mapping,a.rows,a.sheet,candidates,a.legacy);
         a.aiVerified=true;
-        a.msg=t('LLM ejecutado por etapas: ','Staged LLM completed: ')+data.model+' · '+a.aiInventory.sections.length+' '+t('secciones validadas.','sections validated.')+' '+['bench','project','block','available_t','grade_gpt','accessible'].map(k=>labels[k][S.en?1:0]+' '+data.mapping.mapping[k]).join(' · ');
+        a.msg=t('Qwen: 6/6 columnas validadas. ','Qwen: 6/6 columns validated. ')+a.aiInventory.sections.length+' '+t('secciones verificadas.','sections checked.')+' '+['bench','project','block','available_t','grade_gpt','accessible'].map(k=>labels[k][S.en?1:0]+' '+data.mapping.mapping[k]).join(' · ');
       }else{
         const m=validateMapping(data.mapping,a.tab.headers);
         a.map=m;a.opts={mass:units(a.tab.headers[m.available_t],true),grade:units(a.tab.headers[m.grade_gpt],false),decimal:'.'};
@@ -192,7 +199,7 @@ async function runAI(task='columns',tier='standard'){
     // The normal UI's adapter probe is not authoritative for a dedicated worker.
     // Only the context that actually executes Qwen selects its adapter and precision.
     if(mainExecutor){const ex=mainExecutor;mainExecutor=null;await ex.cancel();if(!alive())return}
-    if(!worker)worker=new Worker('/assets/ai-worker.js?v=6',{type:'module'});
+    if(!worker)worker=new Worker('/assets/ai-worker.js?v=7',{type:'module'});
     worker.onmessage=({data})=>receive(data);
     worker.onerror=()=>{if(alive())void windowFallback(t('No se pudo iniciar el worker.','Could not start worker.'))};
     worker.postMessage(job);
